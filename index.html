@@ -1,0 +1,735 @@
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import { motion, useScroll, useTransform, AnimatePresence, useMotionValue, useSpring } from "framer-motion";
+import {
+  Phone, MessageCircle, Instagram, Star, ChevronDown,
+  Shield, Wind, Sparkles, Zap, CheckCircle, ArrowRight, Menu, X
+} from "lucide-react";
+
+// ── Types ──────────────────────────────────────────────────────────────────
+type ColorKey = "Blue" | "Pink" | "Green" | "Grey";
+
+interface Product {
+  id: number;
+  name: string;
+  tagline: string;
+  price: string;
+}
+
+interface Review {
+  name: string;
+  handle: string;
+  stars: number;
+  text: string;
+  emoji: string;
+  tag: string;
+}
+
+// ── Data ───────────────────────────────────────────────────────────────────
+const COLOR_MAP: Record<ColorKey, { bg: string; accent: string; glow: string; label: string }> = {
+  Blue:  { bg: "from-blue-400 via-cyan-500 to-blue-600",   accent: "#3b82f6", glow: "rgba(59,130,246,0.5)",  label: "Ocean Blue"  },
+  Pink:  { bg: "from-pink-400 via-rose-400 to-fuchsia-500", accent: "#ec4899", glow: "rgba(236,72,153,0.5)", label: "Blush Pink"  },
+  Green: { bg: "from-emerald-400 via-teal-400 to-green-500",accent: "#10b981", glow: "rgba(16,185,129,0.5)", label: "Forest Green"},
+  Grey:  { bg: "from-slate-400 via-gray-400 to-zinc-500",   accent: "#94a3b8", glow: "rgba(148,163,184,0.5)",label: "Storm Grey" },
+};
+
+const PRODUCTS: Product[] = [
+  { id: 1, name: "Fibto Active Gym Towel",        tagline: "Built for Beast Mode", price: "Rs. 599" },
+  { id: 2, name: "Fibto Multipurpose Sports Cloth",tagline: "One Cloth. Every Game.", price: "Rs. 699" },
+];
+
+const REVIEWS: Review[] = [
+  { name:"Zainab R.", handle:"@zainab.lifts",  stars:5, text:"No cap, this cloth is a lifesaver for my post-workout sweat. 10/10 recommend! 🔥 My gym bag is incomplete without it fr.", emoji:"🔥", tag:"Main Character"  },
+  { name:"Hamza S.", handle:"@hamzavibes",     stars:5, text:"The aesthetic is clean and it actually absorbs everything. Main character energy honestly. Got 3 for my whole crew.",    emoji:"✨", tag:"Slay"           },
+  { name:"Ayesha K.", handle:"@ayeshafitpk",   stars:5, text:"Valid product. Cleaned my entire gym gear setup in seconds. Absolute dub. The pink one lowkey goes hard too.",           emoji:"💅", tag:"Absolute Dub"  },
+  { name:"Bilal M.", handle:"@bilalmoves",     stars:5, text:"Bestie this is it. No more nasty cotton towels era. Fibto just hits different. Ordered twice already besties.",          emoji:"💪", tag:"Era Defining"  },
+];
+
+const WHY_CARDS = [
+  { icon: Shield,   title: "Hygienic AF",         desc: "Bacteria-resistant fibers keep your skin safe even during the sweatiest gym sessions. No cap.",      color: "from-blue-500 to-cyan-400"    },
+  { icon: Wind,     title: "Dries 3x Faster",      desc: "Ultra-quick dry tech means no damp, no stink. Dries 3× faster than cotton so you stay fresh.",      color: "from-emerald-500 to-teal-400" },
+  { icon: Sparkles, title: "Scratch-Free Slay",    desc: "Nano-soft fibers for your gadgets, glasses, and skin. Zero scratches. 100% protective energy.",     color: "from-pink-500 to-rose-400"    },
+  { icon: Zap,      title: "7× Absorption Power",  desc: "Traps dirt and moisture at 7× its weight. One cloth to rule every surface, every session.",         color: "from-violet-500 to-purple-400"},
+];
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function buildWaLink(product: string, color: string) {
+  const text = encodeURIComponent(`Hi Fibto! I want to order the ${product} in ${color} color.`);
+  return `https://wa.me/923354242277?text=${text}`;
+}
+
+// ── Floating Fabric Card ───────────────────────────────────────────────────
+function FabricCard({ color }: { color: ColorKey }) {
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const rotateX = useSpring(useTransform(y, [-100, 100], [15, -15]), { stiffness: 200, damping: 30 });
+  const rotateY = useSpring(useTransform(x, [-100, 100], [-15, 15]), { stiffness: 200, damping: 30 });
+
+  function onMove(e: React.MouseEvent<HTMLDivElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    x.set(e.clientX - rect.left - rect.width / 2);
+    y.set(e.clientY - rect.top  - rect.height / 2);
+  }
+  function onLeave() { x.set(0); y.set(0); }
+
+  const { bg, glow } = COLOR_MAP[color];
+
+  return (
+    <motion.div
+      onMouseMove={onMove}
+      onMouseLeave={onLeave}
+      style={{ rotateX, rotateY, transformStyle: "preserve-3d", perspective: 800 }}
+      animate={{ y: [0, -18, 0] }}
+      transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+      className="relative w-72 h-72 md:w-96 md:h-96 cursor-pointer select-none"
+    >
+      {/* Glow */}
+      <div
+        className="absolute inset-0 rounded-3xl blur-3xl opacity-60 scale-110"
+        style={{ background: glow }}
+      />
+      {/* Card body */}
+      <div className={`relative w-full h-full rounded-3xl bg-gradient-to-br ${bg} shadow-2xl overflow-hidden`}>
+        {/* Fabric weave pattern */}
+        <svg className="absolute inset-0 w-full h-full opacity-20" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="weave" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
+              <rect x="0" y="0" width="10" height="10" fill="white" fillOpacity="0.4"/>
+              <rect x="10" y="10" width="10" height="10" fill="white" fillOpacity="0.4"/>
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#weave)"/>
+        </svg>
+        {/* Sheen */}
+        <motion.div
+          className="absolute inset-0 bg-gradient-to-br from-white/30 via-transparent to-transparent rounded-3xl"
+          animate={{ opacity: [0.3, 0.6, 0.3] }}
+          transition={{ duration: 3, repeat: Infinity }}
+        />
+        {/* Content */}
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
+          <motion.div
+            className="w-24 h-24 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center"
+            animate={{ rotate: [0, 5, -5, 0] }}
+            transition={{ duration: 6, repeat: Infinity }}
+          >
+            <span className="text-5xl">🏋️</span>
+          </motion.div>
+          <span className="text-white font-black text-xl tracking-widest uppercase drop-shadow-lg">fibto</span>
+          <span className="text-white/80 text-sm font-medium tracking-wider">{COLOR_MAP[color].label}</span>
+        </div>
+        {/* Corner badges */}
+        <div className="absolute top-4 right-4 bg-white/20 backdrop-blur-sm rounded-full px-3 py-1 text-white text-xs font-bold border border-white/30">PREMIUM</div>
+        <div className="absolute bottom-4 left-4 bg-black/20 backdrop-blur-sm rounded-full px-3 py-1 text-white text-xs font-semibold">Microfiber Pro</div>
+      </div>
+    </motion.div>
+  );
+}
+
+// ── Product Card ───────────────────────────────────────────────────────────
+function ProductCard({ product }: { product: Product }) {
+  const [selectedColor, setSelectedColor] = useState<ColorKey>("Blue");
+  const [added, setAdded] = useState(false);
+  const colors: ColorKey[] = ["Blue","Pink","Green","Grey"];
+  const { bg, accent, glow } = COLOR_MAP[selectedColor];
+
+  function handleBuy() {
+    setAdded(true);
+    setTimeout(() => setAdded(false), 2000);
+    window.open(buildWaLink(product.name, COLOR_MAP[selectedColor].label), "_blank");
+  }
+
+  return (
+    <motion.div
+      layout
+      initial={{ opacity:0, y:40 }}
+      whileInView={{ opacity:1, y:0 }}
+      viewport={{ once:true }}
+      transition={{ duration:0.6 }}
+      className="relative rounded-3xl overflow-hidden border border-white/10 bg-[#0f0f0f] group"
+      style={{ boxShadow: `0 0 60px ${glow}` }}
+    >
+      {/* Product visual */}
+      <div className={`h-56 bg-gradient-to-br ${bg} relative overflow-hidden transition-all duration-700`}>
+        <svg className="absolute inset-0 w-full h-full opacity-10"><defs><pattern id={`weave-${product.id}`} x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse"><rect x="0" y="0" width="10" height="10" fill="white" fillOpacity="0.4"/><rect x="10" y="10" width="10" height="10" fill="white" fillOpacity="0.4"/></pattern></defs><rect width="100%" height="100%" fill={`url(#weave-${product.id})`}/></svg>
+        <motion.div
+          className="absolute inset-0 flex items-center justify-center"
+          animate={{ y: [0,-8,0] }}
+          transition={{ duration:3, repeat:Infinity, ease:"easeInOut" }}
+        >
+          <div className="text-8xl drop-shadow-2xl">🏊</div>
+        </motion.div>
+        <div className="absolute top-4 right-4 bg-black/30 backdrop-blur-sm rounded-full px-3 py-1 text-white text-xs font-bold">{product.price}</div>
+        <div className="absolute bottom-0 inset-x-0 h-16 bg-gradient-to-t from-[#0f0f0f] to-transparent"/>
+      </div>
+
+      {/* Info */}
+      <div className="p-6 space-y-4">
+        <div>
+          <h3 className="text-white font-black text-lg leading-tight">{product.name}</h3>
+          <p className="text-white/50 text-sm font-medium mt-1">{product.tagline}</p>
+        </div>
+
+        {/* Color picker */}
+        <div>
+          <p className="text-white/40 text-xs uppercase tracking-widest font-semibold mb-2">Color — <span className="text-white/70">{COLOR_MAP[selectedColor].label}</span></p>
+          <div className="flex gap-3">
+            {colors.map(c => (
+              <motion.button
+                key={c}
+                whileHover={{ scale:1.15 }}
+                whileTap={{ scale:0.9 }}
+                onClick={() => setSelectedColor(c)}
+                className={`w-8 h-8 rounded-full bg-gradient-to-br ${COLOR_MAP[c].bg} border-2 transition-all duration-200 ${selectedColor===c?"border-white scale-110 shadow-lg":"border-transparent"}`}
+                style={selectedColor===c?{boxShadow:`0 0 12px ${COLOR_MAP[c].glow}`}:{}}
+                aria-label={c}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Features */}
+        <div className="flex flex-wrap gap-2">
+          {["Ultra-Absorbent","Quick-Dry","Anti-Bacterial"].map(f => (
+            <span key={f} className="text-xs px-2 py-1 rounded-full bg-white/5 text-white/50 border border-white/10">{f}</span>
+          ))}
+        </div>
+
+        {/* CTA */}
+        <motion.button
+          whileHover={{ scale:1.02 }}
+          whileTap={{ scale:0.97 }}
+          onClick={handleBuy}
+          className="w-full py-3.5 rounded-2xl font-black text-sm tracking-wider text-white flex items-center justify-center gap-2 transition-all duration-300"
+          style={{ background: `linear-gradient(135deg, ${accent}, ${accent}cc)`, boxShadow: `0 4px 24px ${glow}` }}
+        >
+          <AnimatePresence mode="wait">
+            {added ? (
+              <motion.span key="added" initial={{opacity:0,y:4}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-4}} className="flex items-center gap-2">
+                <CheckCircle size={16}/> Opening WhatsApp…
+              </motion.span>
+            ) : (
+              <motion.span key="buy" initial={{opacity:0,y:4}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-4}} className="flex items-center gap-2">
+                <MessageCircle size={16}/> Buy Now on WhatsApp
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </motion.button>
+      </div>
+    </motion.div>
+  );
+}
+
+// ── Review Card ────────────────────────────────────────────────────────────
+function ReviewCard({ review, i }: { review: Review; i: number }) {
+  return (
+    <motion.div
+      initial={{ opacity:0, y:30 }}
+      whileInView={{ opacity:1, y:0 }}
+      viewport={{ once:true }}
+      transition={{ duration:0.5, delay: i*0.1 }}
+      whileHover={{ y:-6, scale:1.02 }}
+      className="relative rounded-3xl p-6 bg-gradient-to-br from-[#1a1a1a] to-[#111] border border-white/10 space-y-4 cursor-default"
+    >
+      <div className="flex items-center justify-between">
+        <div className="flex gap-1">
+          {[...Array(review.stars)].map((_,s) => <Star key={s} size={14} className="fill-yellow-400 text-yellow-400"/>)}
+        </div>
+        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-white/10 text-white/60">{review.tag}</span>
+      </div>
+      <p className="text-white/80 text-sm leading-relaxed font-medium">{review.text}</p>
+      <div className="flex items-center gap-3 pt-2 border-t border-white/10">
+        <div className="w-9 h-9 rounded-full bg-gradient-to-br from-pink-500 to-violet-500 flex items-center justify-center text-lg">{review.emoji}</div>
+        <div>
+          <p className="text-white font-bold text-sm">{review.name}</p>
+          <p className="text-white/40 text-xs">{review.handle}</p>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+// ── Main Page ──────────────────────────────────────────────────────────────
+export default function FibtoPage() {
+  const [heroColor, setHeroColor] = useState<ColorKey>("Blue");
+  const [navOpen, setNavOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const productsRef = useRef<HTMLDivElement>(null);
+
+  const { scrollYProgress } = useScroll();
+  const heroY = useTransform(scrollYProgress, [0,0.3], [0,-60]);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    window.addEventListener("scroll", onScroll);
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Cycle hero color
+  useEffect(() => {
+    const colors: ColorKey[] = ["Blue","Pink","Green","Grey"];
+    let i = 0;
+    const id = setInterval(() => { i = (i+1)%colors.length; setHeroColor(colors[i]); }, 3500);
+    return () => clearInterval(id);
+  }, []);
+
+  function scrollToProducts() {
+    productsRef.current?.scrollIntoView({ behavior:"smooth", block:"start" });
+  }
+
+  const { accent, glow } = COLOR_MAP[heroColor];
+
+  return (
+    <div className="min-h-screen bg-[#080808] text-white overflow-x-hidden" style={{ fontFamily:"'DM Sans',system-ui,sans-serif" }}>
+      {/* Google Font import */}
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,700;0,9..40,900;1,9..40,400&display=swap');`}</style>
+
+      {/* ── Announcement Bar ──────────────────────────────────── */}
+      <div className="sticky top-0 z-50 bg-gradient-to-r from-blue-600 via-cyan-500 to-blue-600 text-white text-center py-2.5 text-sm font-semibold tracking-wide">
+        <span className="mr-2">📞</span>
+        Contact Now:{" "}
+        <a href="tel:03354242277" className="underline underline-offset-2 font-black hover:text-blue-100 transition-colors">
+          03354242277
+        </a>
+        <span className="ml-4 hidden sm:inline opacity-80">· Free Delivery on Orders Above Rs. 1500 🚀</span>
+      </div>
+
+      {/* ── Navbar ──────────────────────────────────────────── */}
+      <motion.nav
+        initial={{ y:-20, opacity:0 }}
+        animate={{ y:0, opacity:1 }}
+        transition={{ duration:0.6 }}
+        className={`sticky top-9 z-40 transition-all duration-500 ${scrolled ? "bg-black/60 backdrop-blur-xl border-b border-white/10 shadow-2xl" : "bg-transparent"}`}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 flex items-center justify-between h-16">
+          <span className="text-2xl font-black tracking-tight" style={{ color: accent }}>fibto</span>
+
+          {/* Desktop links */}
+          <div className="hidden md:flex items-center gap-8 text-sm font-medium text-white/70">
+            {["Products","Why Fibto","Reviews"].map(l => (
+              <button
+                key={l}
+                onClick={scrollToProducts}
+                className="hover:text-white transition-colors duration-200 cursor-pointer"
+              >{l}</button>
+            ))}
+          </div>
+
+          <div className="hidden md:flex items-center gap-3">
+            <a
+              href={buildWaLink("Fibto Product","your preferred color")}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold text-white transition-all duration-300"
+              style={{ background: `linear-gradient(135deg,#25d366,#128c7e)` }}
+            >
+              <MessageCircle size={15}/> Order Now
+            </a>
+          </div>
+
+          {/* Mobile hamburger */}
+          <button onClick={() => setNavOpen(!navOpen)} className="md:hidden text-white/70 hover:text-white">
+            {navOpen ? <X size={24}/> : <Menu size={24}/>}
+          </button>
+        </div>
+
+        {/* Mobile menu */}
+        <AnimatePresence>
+          {navOpen && (
+            <motion.div
+              initial={{ height:0, opacity:0 }}
+              animate={{ height:"auto", opacity:1 }}
+              exit={{ height:0, opacity:0 }}
+              className="md:hidden bg-black/80 backdrop-blur-xl border-t border-white/10 px-6 py-4 flex flex-col gap-4"
+            >
+              {["Products","Why Fibto","Reviews"].map(l => (
+                <button key={l} onClick={() => { scrollToProducts(); setNavOpen(false); }} className="text-white/70 hover:text-white text-left text-sm font-semibold">{l}</button>
+              ))}
+              <a
+                href={buildWaLink("Fibto Product","your preferred color")}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-bold text-white w-fit"
+                style={{ background:"linear-gradient(135deg,#25d366,#128c7e)" }}
+              >
+                <MessageCircle size={15}/> Order on WhatsApp
+              </a>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.nav>
+
+      {/* ── Hero Section ─────────────────────────────────────── */}
+      <section className="relative min-h-screen flex items-center overflow-hidden">
+        {/* Ambient blobs */}
+        <motion.div
+          className="absolute top-1/4 left-1/4 w-[600px] h-[600px] rounded-full blur-[160px] opacity-20 pointer-events-none"
+          style={{ background: accent }}
+          animate={{ scale:[1,1.2,1], opacity:[0.15,0.25,0.15] }}
+          transition={{ duration:6, repeat:Infinity }}
+        />
+        <motion.div
+          className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] rounded-full blur-[120px] opacity-10 pointer-events-none"
+          style={{ background: glow }}
+          animate={{ scale:[1.2,1,1.2] }}
+          transition={{ duration:8, repeat:Infinity }}
+        />
+
+        {/* Grid overlay */}
+        <div className="absolute inset-0 opacity-[0.03]" style={{backgroundImage:"linear-gradient(white 1px,transparent 1px),linear-gradient(90deg,white 1px,transparent 1px)",backgroundSize:"60px 60px"}}/>
+
+        <motion.div style={{ y: heroY }} className="relative z-10 max-w-7xl mx-auto px-4 sm:px-8 py-24 grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+          {/* Left */}
+          <div className="space-y-8">
+            <motion.div
+              initial={{ opacity:0, x:-40 }}
+              animate={{ opacity:1, x:0 }}
+              transition={{ duration:0.8, delay:0.1 }}
+            >
+              <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border text-xs font-bold tracking-widest uppercase mb-6"
+                style={{ borderColor: `${accent}55`, color: accent, background: `${accent}11` }}>
+                <Sparkles size={11}/> Pakistan&apos;s #1 Microfiber Brand
+              </span>
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black leading-[1.08] tracking-tight">
+                The Ultimate<br/>
+                <span style={{ color: accent }}>Microfiber Cloth</span><br/>
+                for Elite<br/>Performance.
+              </h1>
+            </motion.div>
+
+            <motion.p
+              initial={{ opacity:0, x:-40 }}
+              animate={{ opacity:1, x:0 }}
+              transition={{ duration:0.8, delay:0.25 }}
+              className="text-white/60 text-lg leading-relaxed max-w-lg"
+            >
+              Traps dirt at <strong className="text-white">7× its weight</strong>. Ultra-absorbent, quick-drying, and scratch-free — engineered for gym warriors, athletes, and daily hustlers across Pakistan.
+            </motion.p>
+
+            <motion.div
+              initial={{ opacity:0, x:-40 }}
+              animate={{ opacity:1, x:0 }}
+              transition={{ duration:0.8, delay:0.35 }}
+              className="flex flex-wrap gap-4"
+            >
+              <motion.button
+                whileHover={{ scale:1.04 }}
+                whileTap={{ scale:0.97 }}
+                onClick={scrollToProducts}
+                className="flex items-center gap-3 px-7 py-4 rounded-2xl font-black text-base text-white shadow-2xl"
+                style={{ background: `linear-gradient(135deg, ${accent}, ${accent}bb)`, boxShadow: `0 8px 32px ${glow}` }}
+              >
+                Explore Products <ArrowRight size={18}/>
+              </motion.button>
+              <motion.a
+                whileHover={{ scale:1.04 }}
+                whileTap={{ scale:0.97 }}
+                href={buildWaLink("Fibto","your preferred color")}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-3 px-7 py-4 rounded-2xl font-black text-base text-white border border-white/20 bg-white/5 backdrop-blur-sm hover:bg-white/10 transition-all"
+              >
+                <MessageCircle size={18}/> Chat on WhatsApp
+              </motion.a>
+            </motion.div>
+
+            {/* Stats */}
+            <motion.div
+              initial={{ opacity:0, y:20 }}
+              animate={{ opacity:1, y:0 }}
+              transition={{ duration:0.8, delay:0.5 }}
+              className="flex gap-8 pt-4"
+            >
+              {[["7×","Absorption Power"],["3×","Faster Drying"],["100%","Scratch Free"]].map(([val,label]) => (
+                <div key={label}>
+                  <div className="text-2xl font-black" style={{ color: accent }}>{val}</div>
+                  <div className="text-xs text-white/40 font-medium">{label}</div>
+                </div>
+              ))}
+            </motion.div>
+          </div>
+
+          {/* Right — 3D Fabric Card */}
+          <motion.div
+            initial={{ opacity:0, scale:0.8 }}
+            animate={{ opacity:1, scale:1 }}
+            transition={{ duration:1, delay:0.3, type:"spring", stiffness:80 }}
+            className="flex justify-center lg:justify-end"
+          >
+            <FabricCard color={heroColor}/>
+          </motion.div>
+        </motion.div>
+
+        {/* Scroll cue */}
+        <motion.div
+          className="absolute bottom-8 left-1/2 -translate-x-1/2"
+          animate={{ y:[0,10,0] }}
+          transition={{ duration:2, repeat:Infinity }}
+        >
+          <ChevronDown size={28} className="text-white/30"/>
+        </motion.div>
+      </section>
+
+      {/* ── Products Section ─────────────────────────────────── */}
+      <section ref={productsRef} id="products" className="py-28 px-4 sm:px-8 max-w-7xl mx-auto">
+        <motion.div
+          initial={{ opacity:0, y:30 }}
+          whileInView={{ opacity:1, y:0 }}
+          viewport={{ once:true }}
+          transition={{ duration:0.7 }}
+          className="text-center mb-16 space-y-3"
+        >
+          <span className="text-xs font-black tracking-widest uppercase text-white/30">Our Lineup</span>
+          <h2 className="text-3xl sm:text-5xl font-black tracking-tight">Choose Your Style</h2>
+          <p className="text-white/50 max-w-lg mx-auto">Pick your weapon. Pick your color. Show up different.</p>
+        </motion.div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 max-w-3xl mx-auto">
+          {PRODUCTS.map(p => <ProductCard key={p.id} product={p}/>)}
+        </div>
+      </section>
+
+      {/* ── Why Fibto Section ────────────────────────────────── */}
+      <section className="py-28 px-4 sm:px-8 relative overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-blue-950/10 to-transparent pointer-events-none"/>
+
+        <div className="max-w-7xl mx-auto">
+          <motion.div
+            initial={{ opacity:0, y:30 }}
+            whileInView={{ opacity:1, y:0 }}
+            viewport={{ once:true }}
+            transition={{ duration:0.7 }}
+            className="text-center mb-16 space-y-3"
+          >
+            <span className="text-xs font-black tracking-widest uppercase text-white/30">The Science</span>
+            <h2 className="text-3xl sm:text-5xl font-black tracking-tight">Why You Need Fibto</h2>
+            <p className="text-white/50 max-w-lg mx-auto">Cotton is mid. Microfiber is the era. Here&apos;s the data.</p>
+          </motion.div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {WHY_CARDS.map((card, i) => (
+              <motion.div
+                key={card.title}
+                initial={{ opacity:0, y:30 }}
+                whileInView={{ opacity:1, y:0 }}
+                viewport={{ once:true }}
+                transition={{ duration:0.5, delay: i*0.1 }}
+                whileHover={{ y:-8, scale:1.02 }}
+                className="relative rounded-3xl p-7 bg-gradient-to-br from-[#1a1a1a] to-[#0f0f0f] border border-white/10 overflow-hidden group cursor-default"
+              >
+                <div className={`absolute top-0 right-0 w-24 h-24 rounded-bl-full bg-gradient-to-bl ${card.color} opacity-10 group-hover:opacity-20 transition-all duration-500`}/>
+                <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${card.color} flex items-center justify-center mb-5 shadow-lg`}>
+                  <card.icon size={22} className="text-white"/>
+                </div>
+                <h3 className="text-white font-black text-lg mb-2">{card.title}</h3>
+                <p className="text-white/50 text-sm leading-relaxed">{card.desc}</p>
+              </motion.div>
+            ))}
+          </div>
+
+          {/* Feature comparison */}
+          <motion.div
+            initial={{ opacity:0, y:30 }}
+            whileInView={{ opacity:1, y:0 }}
+            viewport={{ once:true }}
+            transition={{ duration:0.7, delay:0.3 }}
+            className="mt-16 rounded-3xl border border-white/10 overflow-hidden bg-gradient-to-br from-[#1a1a1a] to-[#0f0f0f]"
+          >
+            <div className="grid grid-cols-3 border-b border-white/10">
+              <div className="p-5 text-white/40 text-sm font-bold">Feature</div>
+              <div className="p-5 text-center text-white font-black text-sm bg-blue-500/10 border-l border-white/10">fibto ✦</div>
+              <div className="p-5 text-center text-white/30 text-sm border-l border-white/10">Cotton</div>
+            </div>
+            {[
+              ["Absorption Speed","7× weight","2× weight"],
+              ["Drying Time","15 min","45 min"],
+              ["Bacterial Resistance","Yes ✓","No ✗"],
+              ["Scratch Safe","Yes ✓","Depends"],
+              ["Washes","300+","~100"],
+            ].map(([feature,fibto,cotton],i) => (
+              <div key={feature} className={`grid grid-cols-3 border-b border-white/5 ${i%2===0?"bg-white/[0.02]":""}`}>
+                <div className="p-4 text-white/60 text-sm">{feature}</div>
+                <div className="p-4 text-center text-sm font-bold text-blue-400 bg-blue-500/5 border-l border-white/10">{fibto}</div>
+                <div className="p-4 text-center text-sm text-white/30 border-l border-white/10">{cotton}</div>
+              </div>
+            ))}
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ── Gen Z Reviews ────────────────────────────────────── */}
+      <section className="py-28 px-4 sm:px-8 max-w-7xl mx-auto">
+        <motion.div
+          initial={{ opacity:0, y:30 }}
+          whileInView={{ opacity:1, y:0 }}
+          viewport={{ once:true }}
+          transition={{ duration:0.7 }}
+          className="text-center mb-16 space-y-3"
+        >
+          <span className="text-xs font-black tracking-widest uppercase text-white/30">Social Proof</span>
+          <h2 className="text-3xl sm:text-5xl font-black tracking-tight">How Gen Z Speaks About Us</h2>
+          <p className="text-white/50">Unfiltered. Unsponsored. Unmatched.</p>
+        </motion.div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {REVIEWS.map((r,i) => <ReviewCard key={r.name} review={r} i={i}/>)}
+        </div>
+
+        {/* Overall rating */}
+        <motion.div
+          initial={{ opacity:0, y:20 }}
+          whileInView={{ opacity:1, y:0 }}
+          viewport={{ once:true }}
+          transition={{ duration:0.6, delay:0.4 }}
+          className="mt-12 flex flex-col sm:flex-row items-center justify-center gap-6 rounded-3xl border border-white/10 bg-gradient-to-br from-[#1a1a1a] to-[#0f0f0f] p-8"
+        >
+          <div className="text-center">
+            <div className="text-6xl font-black text-white">5.0</div>
+            <div className="flex gap-1 justify-center mt-2">{[...Array(5)].map((_,i)=><Star key={i} size={16} className="fill-yellow-400 text-yellow-400"/>)}</div>
+            <div className="text-white/40 text-sm mt-1">Average Rating</div>
+          </div>
+          <div className="w-px h-16 bg-white/10 hidden sm:block"/>
+          <div className="space-y-2">
+            {[["5 Stars","100%"],[" 4 Stars","0%"],["3 Stars","0%"]].map(([label,pct])=>(
+              <div key={label} className="flex items-center gap-3">
+                <span className="text-white/40 text-xs w-14">{label}</span>
+                <div className="w-32 h-2 rounded-full bg-white/10 overflow-hidden">
+                  <div className="h-full rounded-full bg-yellow-400" style={{width:pct}}/>
+                </div>
+                <span className="text-white/40 text-xs">{pct}</span>
+              </div>
+            ))}
+          </div>
+          <div className="w-px h-16 bg-white/10 hidden sm:block"/>
+          <div className="text-center">
+            <div className="text-3xl font-black text-white">500+</div>
+            <div className="text-white/40 text-sm">Happy Customers</div>
+            <div className="text-white/40 text-xs mt-1">Across Pakistan 🇵🇰</div>
+          </div>
+        </motion.div>
+      </section>
+
+      {/* ── CTA Banner ───────────────────────────────────────── */}
+      <section className="py-24 px-4 sm:px-8">
+        <motion.div
+          initial={{ opacity:0, scale:0.95 }}
+          whileInView={{ opacity:1, scale:1 }}
+          viewport={{ once:true }}
+          transition={{ duration:0.7 }}
+          className="max-w-4xl mx-auto rounded-3xl p-12 text-center relative overflow-hidden"
+          style={{ background:"linear-gradient(135deg,#1d4ed8 0%,#0891b2 50%,#0f766e 100%)" }}
+        >
+          <div className="absolute inset-0 opacity-10" style={{backgroundImage:"linear-gradient(white 1px,transparent 1px),linear-gradient(90deg,white 1px,transparent 1px)",backgroundSize:"40px 40px"}}/>
+          <motion.div animate={{y:[0,-8,0]}} transition={{duration:3,repeat:Infinity}} className="text-6xl mb-6">🏋️‍♂️</motion.div>
+          <h2 className="text-3xl sm:text-5xl font-black text-white mb-4 leading-tight">Ready to Level Up?</h2>
+          <p className="text-white/80 text-lg mb-8 max-w-xl mx-auto">Join 500+ Pakistanis already living the Fibto era. Order in seconds, delivered to your door in 3-5 days.</p>
+          <motion.a
+            whileHover={{ scale:1.05 }}
+            whileTap={{ scale:0.97 }}
+            href={buildWaLink("Fibto","my preferred color")}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-3 px-8 py-4 bg-white text-blue-700 rounded-2xl font-black text-lg shadow-2xl hover:shadow-white/20 transition-all"
+          >
+            <MessageCircle size={22}/> Order on WhatsApp Now
+          </motion.a>
+        </motion.div>
+      </section>
+
+      {/* ── Footer ───────────────────────────────────────────── */}
+      <footer className="border-t border-white/10 bg-[#080808] pt-16 pb-8 px-4 sm:px-8">
+        <div className="max-w-7xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-12 mb-12">
+            {/* Brand */}
+            <div className="space-y-4">
+              <span className="text-3xl font-black text-blue-400">fibto</span>
+              <p className="text-white/40 text-sm leading-relaxed">Pakistan&apos;s premium microfiber brand engineered for performance. Gym. Sports. Life.</p>
+              <div className="flex gap-3">
+                <a
+                  href="https://wa.me/923354242277"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-10 h-10 rounded-full bg-[#25d366]/20 border border-[#25d366]/30 flex items-center justify-center text-[#25d366] hover:bg-[#25d366]/30 transition-all"
+                  aria-label="WhatsApp"
+                >
+                  <MessageCircle size={18}/>
+                </a>
+                <a
+                  href="https://www.instagram.com/fibto.pk?igsh=Y3R3azcwMTl1cGc="
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-10 h-10 rounded-full bg-pink-500/20 border border-pink-500/30 flex items-center justify-center text-pink-400 hover:bg-pink-500/30 transition-all"
+                  aria-label="Instagram"
+                >
+                  <Instagram size={18}/>
+                </a>
+                <a
+                  href="tel:03354242277"
+                  className="w-10 h-10 rounded-full bg-blue-500/20 border border-blue-500/30 flex items-center justify-center text-blue-400 hover:bg-blue-500/30 transition-all"
+                  aria-label="Call"
+                >
+                  <Phone size={18}/>
+                </a>
+              </div>
+            </div>
+
+            {/* Policies */}
+            <div className="space-y-4">
+              <h4 className="text-white font-black text-sm uppercase tracking-widest">Policies</h4>
+              <div className="space-y-3">
+                {[
+                  { icon:"🚚", text:"Delivery in 3–5 Working Days across Pakistan" },
+                  { icon:"🔄", text:"Hassle-free 7-Day Return Policy" },
+                  { icon:"🔒", text:"100% Secure WhatsApp Ordering" },
+                  { icon:"💳", text:"Cash on Delivery Available" },
+                ].map(({icon,text}) => (
+                  <div key={text} className="flex items-start gap-3 text-white/50 text-sm">
+                    <span className="text-base mt-0.5">{icon}</span>
+                    <span>{text}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Contact */}
+            <div className="space-y-4">
+              <h4 className="text-white font-black text-sm uppercase tracking-widest">Get in Touch</h4>
+              <div className="space-y-3">
+                <a href="tel:03354242277" className="flex items-center gap-3 text-white/50 hover:text-white text-sm transition-colors group">
+                  <Phone size={15} className="text-blue-400 group-hover:text-blue-300"/>
+                  03354242277
+                </a>
+                <a href="https://wa.me/923354242277" target="_blank" rel="noreferrer" className="flex items-center gap-3 text-white/50 hover:text-white text-sm transition-colors group">
+                  <MessageCircle size={15} className="text-[#25d366] group-hover:text-green-300"/>
+                  WhatsApp Us Now
+                </a>
+                <a href="https://www.instagram.com/fibto.pk?igsh=Y3R3azcwMTl1cGc=" target="_blank" rel="noreferrer" className="flex items-center gap-3 text-white/50 hover:text-white text-sm transition-colors group">
+                  <Instagram size={15} className="text-pink-400 group-hover:text-pink-300"/>
+                  @fibto.pk
+                </a>
+              </div>
+
+              <motion.a
+                whileHover={{ scale:1.03 }}
+                whileTap={{ scale:0.97 }}
+                href={buildWaLink("Fibto","my preferred color")}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 mt-2 px-5 py-3 rounded-xl font-bold text-sm text-white"
+                style={{ background:"linear-gradient(135deg,#25d366,#128c7e)" }}
+              >
+                <MessageCircle size={15}/> Order Now
+              </motion.a>
+            </div>
+          </div>
+
+          <div className="border-t border-white/10 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-white/20 text-xs">
+            <span>© {new Date().getFullYear()} Fibto. All rights reserved.</span>
+            <span>Made with 💙 in Pakistan 🇵🇰</span>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
